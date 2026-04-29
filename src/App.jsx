@@ -55,7 +55,7 @@ export default function App() {
         setPerfLoading(false);
       }
     } catch (err) {
-      setError(err.message || 'Failed to load ETF data');
+      setError(err.message || 'Failed to load ETF data — open browser console (Cmd+Option+J) for details');
       setLoading(false);
     }
   }, []);
