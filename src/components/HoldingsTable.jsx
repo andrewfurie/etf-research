@@ -107,18 +107,8 @@ export default function HoldingsTable({ holdings, perfData, onSelectHolding, sel
       case 'fullName':
         return <span className="holding-name">{h.fullName || h.name}</span>;
 
-      case 'weight': {
-        const barWidth = maxWeight > 0 ? Math.round((h.weight / maxWeight) * 100) : 0;
-        const barColor = (h.ytdReturn ?? 0) >= 0 ? '#16a34a' : '#dc2626';
-        return (
-          <div className="weight-wrap">
-            <div className="weight-bar-bg">
-              <div className="weight-bar-fill" style={{ width: `${barWidth}%`, background: barColor }} />
-            </div>
-            <span className="weight-label">{h.weight != null ? `${h.weight.toFixed(2)}%` : '—'}</span>
-          </div>
-        );
-      }
+      case 'weight':
+        return <span className="weight-num">{h.weight != null ? `${h.weight.toFixed(2)}%` : '—'}</span>;
 
       case 'dayChangePct':
         return h.dayChangePct != null
