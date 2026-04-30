@@ -173,10 +173,99 @@ body {
 
 /* ── Dashboard layout ── */
 .dashboard { display: flex; flex-direction: column; gap: 16px; }
-.holdings-news-layout { display: grid; grid-template-columns: 1fr; gap: 16px; }
-.holdings-news-layout.split { grid-template-columns: 1fr 1fr; }
+.stock-detail {
+  margin-top: 0;
+}
+
+.sd-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 14px 18px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sd-header-left { display: flex; flex-direction: column; gap: 8px; }
+
+.sd-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.sd-ticker {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.sd-name {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.sd-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sd-body {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  min-height: 280px;
+}
+
 @media (max-width: 768px) {
-  .holdings-news-layout.split { grid-template-columns: 1fr; }
+  .sd-body { grid-template-columns: 1fr; }
+}
+
+/* Chart side */
+.sd-chart-col {
+  padding: 12px 16px 16px;
+  border-right: 1px solid var(--border);
+}
+
+.sd-chart-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.sd-chart-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.sd-chart-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 220px;
+}
+
+/* News side */
+.sd-news-col {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sd-news-header {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 12px 16px 6px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.sd-news-list {
+  flex: 1;
+  overflow-y: auto;
 }
 
 /* ── ETF Header ── */

@@ -5,7 +5,7 @@ import SearchBar from './components/SearchBar';
 import ETFHeader from './components/ETFHeader';
 import PriceChart from './components/PriceChart';
 import HoldingsTable from './components/HoldingsTable';
-import NewsPanel from './components/NewsPanel';
+import StockDetail from './components/StockDetail';
 import { fetchETFSummary, fetchETFChart, fetchHoldingPerf } from './lib/api';
 
 export default function App() {
@@ -16,7 +16,6 @@ export default function App() {
   const [chart, setChart] = useState(null);
   const [chartRange, setChartRange] = useState('1y');
   const [perfData, setPerfData] = useState({});
-  const [perfLoading, setPerfLoading] = useState(false);
 
   const [selectedHolding, setSelectedHolding] = useState(null);
 
@@ -42,17 +41,13 @@ export default function App() {
       // Load holding performance in background
       const tickers = (sumData.topHoldings ?? []).map(h => h.ticker).filter(Boolean);
       if (tickers.length > 0) {
-        setPerfLoading(true);
-        // Batch into chunks of 10 to avoid URL length issues
         const chunks = [];
         for (let i = 0; i < tickers.length; i += 10) chunks.push(tickers.slice(i, i + 10));
-
         for (const chunk of chunks) {
           fetchHoldingPerf(chunk)
             .then(data => setPerfData(prev => ({ ...prev, ...data })))
             .catch(console.error);
         }
-        setPerfLoading(false);
       }
     } catch (err) {
       setError(err.message || 'Failed to load ETF data');
@@ -70,6 +65,19 @@ export default function App() {
       console.error('Chart range change failed:', err);
     }
   }, [summary]);
+
+  // When a holding is clicked, enrich it with perf data before passing down
+  const handleSelectHolding = useCallback((holding) => {
+    const perf = perfData[holding.ticker] ?? {};
+    setSelectedHolding({
+      ...holding,
+      fullName:     perf.name     ?? holding.name,
+      currentPrice: perf.currentPrice ?? holding.currentPrice,
+      dayChangePct: perf.dayChangePct ?? holding.dayChangePct,
+      ytdReturn:    perf.ytdReturn    ?? holding.ytdReturn,
+      ytdContrib:   holding.ytdContrib,
+    });
+  }, [perfData]);
 
   return (
     <div className="app-root">
@@ -97,7 +105,7 @@ export default function App() {
           <div className="error-state">
             <AlertCircle size={20} />
             <p><strong>Error:</strong> {error}</p>
-            <p className="error-hint">Check the ticker symbol and try again. Some ETFs may have limited data availability.</p>
+            <p className="error-hint">Check the ticker symbol and try again.</p>
           </div>
         )}
 
@@ -112,25 +120,21 @@ export default function App() {
               currentRange={chartRange}
             />
 
-            <div className={`holdings-news-layout ${selectedHolding ? 'split' : ''}`}>
-              <div className="holdings-col">
-                <HoldingsTable
-                  holdings={summary.topHoldings ?? []}
-                  perfData={perfData}
-                  onSelectHolding={setSelectedHolding}
-                  selectedTicker={selectedHolding?.ticker}
-                />
-              </div>
+            {/* Holdings table — always full width, never moves */}
+            <HoldingsTable
+              holdings={summary.topHoldings ?? []}
+              perfData={perfData}
+              onSelectHolding={handleSelectHolding}
+              selectedTicker={selectedHolding?.ticker}
+            />
 
-              {selectedHolding && (
-                <div className="news-col">
-                  <NewsPanel
-                    holding={selectedHolding}
-                    onClose={() => setSelectedHolding(null)}
-                  />
-                </div>
-              )}
-            </div>
+            {/* Stock detail panel — appears below holdings when a row is clicked */}
+            {selectedHolding && (
+              <StockDetail
+                holding={selectedHolding}
+                onClose={() => setSelectedHolding(null)}
+              />
+            )}
           </div>
         )}
 
