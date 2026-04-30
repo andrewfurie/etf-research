@@ -55,7 +55,7 @@ export default function App() {
         setPerfLoading(false);
       }
     } catch (err) {
-      setError(err.message || 'Failed to load ETF data — open browser console (Cmd+Option+J) for details');
+      setError(err.message || 'Failed to load ETF data');
       setLoading(false);
     }
   }, []);
@@ -77,9 +77,9 @@ export default function App() {
         <div className="app-header-inner">
           <div className="app-brand">
             <span className="brand-icon">◈</span>
-            <span className="brand-name">ETF Research</span>
+            <span className="brand-name">Inside ETF</span>
           </div>
-          <span className="brand-sub">Powered by Yahoo Finance · Free &amp; unlimited</span>
+          <span className="brand-sub">Holdings · Performance · News</span>
         </div>
       </header>
 
@@ -137,15 +137,15 @@ export default function App() {
         {!summary && !loading && !error && (
           <div className="empty-state">
             <div className="empty-icon">◈</div>
-            <h2>ETF Research Dashboard</h2>
-            <p>Search any ETF ticker above to see holdings analysis, price performance, and real-time news for each position.</p>
+            <h2>Inside ETF</h2>
+            <p>Search any ETF ticker to see holdings analysis, price performance, and news for each position.</p>
             <p className="empty-hint">Try SPY, QQQ, VTI, ARKK, or any ETF on major US exchanges.</p>
           </div>
         )}
       </main>
 
       <footer className="app-footer">
-        Data from Yahoo Finance · For informational purposes only · Not financial advice
+        For informational purposes only · Not financial advice
       </footer>
     </div>
   );

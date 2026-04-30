@@ -1,12 +1,11 @@
 // src/components/HoldingsTable.jsx
 import { useState } from 'react';
-import { TrendingUp, TrendingDown, List, ChevronRight, ChevronUp, ChevronDown } from 'lucide-react';
+import { TrendingUp, TrendingDown, ChevronRight, ChevronUp, ChevronDown } from 'lucide-react';
 import { fmtPct } from '../lib/utils';
 
 const TABS = [
   { id: 'top',    label: 'Top Performers', icon: TrendingUp },
   { id: 'bottom', label: 'Laggards',       icon: TrendingDown },
-  { id: 'all',    label: 'All Holdings',   icon: List },
 ];
 
 // Column definitions — key matches field on enriched holding object
@@ -78,8 +77,7 @@ export default function HoldingsTable({ holdings, perfData, onSelectHolding, sel
 
   let pool;
   if (tab === 'top')    pool = tabSorted.slice(0, 5);
-  else if (tab === 'bottom') pool = [...tabSorted].reverse().slice(0, 5);
-  else pool = tabSorted;
+  else pool = [...tabSorted].reverse().slice(0, 5);
 
   // Secondary sort by selected column
   const displayed = [...pool].sort((a, b) => {
