@@ -1,10 +1,28 @@
 // src/lib/api.js
 import { MOCK_SUMMARY, MOCK_PERF, MOCK_NEWS, generateMockChart } from './mockData';
 
-// ── Toggle this to switch between mock (local) and real (Vercel) data ──
+// ─────────────────────────────────────────────────────────────
+// Toggle USE_MOCK:
+//   true  → instant mock data, run with: npm run dev
+//   false → live data from Python API, run with: npm run dev
+//           (set VITE_API_URL in .env.local to your Railway URL)
+// ─────────────────────────────────────────────────────────────
 const USE_MOCK = true;
 
+// Reads from .env.local during development, Vercel env vars in production
+const PYTHON_API_URL = import.meta.env.VITE_API_URL ?? '';
+
 const delay = (ms) => new Promise(r => setTimeout(r, ms));
+
+async function apiFetch(path) {
+  const url = `${PYTHON_API_URL}${path}`;
+  const res = await fetch(url);
+  if (!res.ok) {
+    const e = await res.json().catch(() => ({ error: res.statusText }));
+    throw new Error(e.error || `HTTP ${res.status}`);
+  }
+  return res.json();
+}
 
 export async function fetchETFSummary(ticker) {
   if (USE_MOCK) {
@@ -13,9 +31,7 @@ export async function fetchETFSummary(ticker) {
     if (!data) throw new Error(`No mock data for ${ticker} — add it to mockData.js or set USE_MOCK=false`);
     return data;
   }
-  const res = await fetch(`/api/etf-summary?ticker=${encodeURIComponent(ticker)}`);
-  if (!res.ok) { const e = await res.json(); throw new Error(e.error); }
-  return res.json();
+  return apiFetch(`/api/etf-summary?ticker=${encodeURIComponent(ticker)}`);
 }
 
 export async function fetchETFChart(ticker, range = '1y') {
@@ -23,11 +39,7 @@ export async function fetchETFChart(ticker, range = '1y') {
     await delay(300);
     return generateMockChart(ticker.toUpperCase(), range);
   }
-  const intervalMap = { '1d': '5m', '1wk': '1d', '1mo': '1d', '3mo': '1d', '6mo': '1wk', '1y': '1wk', '2y': '1wk', '5y': '1wk' };
-  const interval = intervalMap[range] ?? '1wk';
-  const res = await fetch(`/api/etf-chart?ticker=${encodeURIComponent(ticker)}&range=${range}&interval=${interval}`);
-  if (!res.ok) { const e = await res.json(); throw new Error(e.error); }
-  return res.json();
+  return apiFetch(`/api/etf-chart?ticker=${encodeURIComponent(ticker)}&range=${range}`);
 }
 
 export async function fetchHoldingPerf(tickers) {
@@ -44,9 +56,7 @@ export async function fetchHoldingPerf(tickers) {
     });
     return out;
   }
-  const res = await fetch(`/api/holding-perf?tickers=${encodeURIComponent(tickers.join(','))}`);
-  if (!res.ok) { const e = await res.json(); throw new Error(e.error); }
-  return res.json();
+  return apiFetch(`/api/holding-perf?tickers=${encodeURIComponent(tickers.join(','))}`);
 }
 
 export async function fetchNews(ticker) {
@@ -55,20 +65,13 @@ export async function fetchNews(ticker) {
     const articles = MOCK_NEWS[ticker.toUpperCase()] ?? MOCK_NEWS.DEFAULT;
     return { ticker, articles };
   }
-  const res = await fetch(`/api/news?ticker=${encodeURIComponent(ticker)}`);
-  if (!res.ok) { const e = await res.json(); throw new Error(e.error); }
-  return res.json();
+  return apiFetch(`/api/news?ticker=${encodeURIComponent(ticker)}`);
 }
 
-// Holding chart reuses the same etf-chart endpoint — works for any ticker
 export async function fetchHoldingChart(ticker, range = '1mo') {
   if (USE_MOCK) {
     await delay(350);
     return generateMockChart(ticker.toUpperCase(), range);
   }
-  const intervalMap = { '1d': '5m', '1wk': '1d', '1mo': '1d', '3mo': '1d', '6mo': '1wk', '1y': '1wk' };
-  const interval = intervalMap[range] ?? '1d';
-  const res = await fetch(`/api/etf-chart?ticker=${encodeURIComponent(ticker)}&range=${range}&interval=${interval}`);
-  if (!res.ok) { const e = await res.json(); throw new Error(e.error); }
-  return res.json();
+  return apiFetch(`/api/etf-chart?ticker=${encodeURIComponent(ticker)}&range=${range}`);
 }
