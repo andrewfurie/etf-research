@@ -7,7 +7,7 @@ import { MOCK_SUMMARY, MOCK_PERF, MOCK_NEWS, generateMockChart } from './mockDat
 //   false → live data from Python API, run with: npm run dev
 //           (set VITE_API_URL in .env.local to your Railway URL)
 // ─────────────────────────────────────────────────────────────
-const USE_MOCK = false;
+const USE_MOCK = true;
 
 // Reads from .env.local during development, Vercel env vars in production
 const PYTHON_API_URL = import.meta.env.VITE_API_URL ?? '';
