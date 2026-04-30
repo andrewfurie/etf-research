@@ -1,196 +1,86 @@
-// src/components/HoldingsTable.jsx
-import { useState } from 'react';
-import { TrendingUp, TrendingDown, List, ChevronRight, ChevronUp, ChevronDown } from 'lucide-react';
-import { fmtPct } from '../lib/utils';
+// src/components/PriceChart.jsx
+import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
+import { fmtPrice } from '../lib/utils';
 
-const TABS = [
-  { id: 'top',    label: 'Top Performers', icon: TrendingUp },
-  { id: 'bottom', label: 'Laggards',       icon: TrendingDown },
-  { id: 'all',    label: 'All Holdings',   icon: List },
-];
+const RANGES = ['1d', '1wk', '1mo', '3mo', '6mo', '1y', '2y', '5y'];
+const RANGE_LABELS = { '1d':'1D','1wk':'1W','1mo':'1M','3mo':'3M','6mo':'6M','1y':'1Y','2y':'2Y','5y':'5Y' };
 
-// Column definitions — key matches field on enriched holding object
-const COLUMNS = [
-  { key: 'ticker',      label: 'Ticker',        sortable: true,  align: 'left'  },
-  { key: 'fullName',    label: 'Name',           sortable: false, align: 'left'  },
-  { key: 'weight',      label: 'Weight',         sortable: true,  align: 'right' },
-  { key: 'dayChangePct',label: 'Day %',          sortable: true,  align: 'right' },
-  { key: 'dayContrib',  label: 'Day Contrib',    sortable: true,  align: 'right', tooltip: 'Weight × Day % — how much this holding moved the ETF today' },
-  { key: 'ytdReturn',   label: 'YTD %',          sortable: true,  align: 'right' },
-  { key: 'ytdContrib',  label: 'YTD Contrib',    sortable: true,  align: 'right', tooltip: 'Weight × YTD % — this holding\'s contribution to ETF\'s YTD return' },
-];
+const CustomTooltip = ({ active, payload, label }) => {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="chart-tooltip">
+      <div className="ct-date">{label}</div>
+      <div className="ct-price">{fmtPrice(payload[0].value)}</div>
+    </div>
+  );
+};
 
-function SortIcon({ colKey, sortKey, sortDir }) {
-  if (colKey !== sortKey) return <ChevronUp size={11} style={{ opacity: 0.2 }} />;
-  return sortDir === 'desc'
-    ? <ChevronDown size={11} style={{ color: 'var(--blue)' }} />
-    : <ChevronUp   size={11} style={{ color: 'var(--blue)' }} />;
-}
+export default function PriceChart({ data, ticker, onRangeChange, currentRange }) {
+  if (!data?.points?.length) return null;
 
-function fmtContrib(val) {
-  if (val == null) return '—';
-  const sign = val >= 0 ? '+' : '';
-  return `${sign}${val.toFixed(4)}%`;
-}
+  const first = data.points[0]?.close;
+  const last = data.points[data.points.length - 1]?.close;
+  const isUp = last >= first;
+  const color = isUp ? '#16a34a' : '#dc2626';
+  const gradId = isUp ? 'gradUp' : 'gradDown';
 
-export default function HoldingsTable({ holdings, perfData, onSelectHolding, selectedTicker }) {
-  const [tab, setTab]         = useState('top');
-  const [sortKey, setSortKey] = useState('ytdReturn');
-  const [sortDir, setSortDir] = useState('desc');
-
-  // Merge weight + perf, compute contribution columns
-  const enriched = holdings.map(h => {
-    const perf   = perfData?.[h.ticker];
-    const weight = h.weight ?? null;                        // already 0–1 or percent? keep as-is
-    const wPct   = weight != null ? weight * 100 : null;   // display weight as percent
-
-    const dayChangePct = perf?.dayChangePct ?? null;
-    const ytdReturn    = perf?.ytdReturn    ?? null;
-
-    // Contribution = (weight as fraction) × return_percent
-    // weight from Yahoo topHoldings is already a fraction (e.g. 0.062 = 6.2%)
-    const dayContrib = (weight != null && dayChangePct != null)
-      ? parseFloat((weight * dayChangePct).toFixed(4))
-      : null;
-    const ytdContrib = (weight != null && ytdReturn != null)
-      ? parseFloat((weight * ytdReturn).toFixed(4))
-      : null;
-
-    return {
-      ...h,
-      weight:       wPct,
-      dayChangePct,
-      ytdReturn,
-      oneYearReturn: perf?.oneYearReturn ?? null,
-      currentPrice:  perf?.currentPrice  ?? null,
-      fullName:      perf?.name ?? h.name,
-      dayContrib,
-      ytdContrib,
-    };
-  });
-
-  // Apply tab pre-filter (top/bottom by ytdReturn), then user sort
-  const tabSorted = [...enriched].sort((a, b) => {
-    const av = a.ytdReturn ?? -Infinity;
-    const bv = b.ytdReturn ?? -Infinity;
-    return bv - av;
-  });
-
-  let pool;
-  if (tab === 'top')    pool = tabSorted.slice(0, 5);
-  else if (tab === 'bottom') pool = [...tabSorted].reverse().slice(0, 5);
-  else pool = tabSorted;
-
-  // Secondary sort by selected column
-  const displayed = [...pool].sort((a, b) => {
-    const av = a[sortKey] ?? (sortDir === 'desc' ? -Infinity : Infinity);
-    const bv = b[sortKey] ?? (sortDir === 'desc' ? -Infinity : Infinity);
-    if (typeof av === 'string') return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
-    return sortDir === 'asc' ? av - bv : bv - av;
-  });
-
-  const maxWeight = Math.max(...enriched.map(h => h.weight ?? 0));
-
-  function handleSort(key) {
-    if (!COLUMNS.find(c => c.key === key)?.sortable) return;
-    if (sortKey === key) setSortDir(d => d === 'desc' ? 'asc' : 'desc');
-    else { setSortKey(key); setSortDir('desc'); }
-  }
-
-  function renderCell(h, col) {
-    const pos = (val) => val >= 0 ? 'pos' : 'neg';
-
-    switch (col.key) {
-      case 'ticker':
-        return <span className="holding-ticker">{h.ticker}</span>;
-
-      case 'fullName':
-        return <span className="holding-name">{h.fullName || h.name}</span>;
-
-      case 'weight':
-        return <span className="weight-num">{h.weight != null ? `${h.weight.toFixed(2)}%` : '—'}</span>;
-
-      case 'dayChangePct':
-        return h.dayChangePct != null
-          ? <span className={`perf-val ${pos(h.dayChangePct)}`}>{fmtPct(h.dayChangePct)}</span>
-          : <span className="loading-dash">—</span>;
-
-      case 'dayContrib':
-        return h.dayContrib != null
-          ? <span className={`perf-val contrib ${pos(h.dayContrib)}`}>{fmtContrib(h.dayContrib)}</span>
-          : <span className="loading-dash">—</span>;
-
-      case 'ytdReturn':
-        return h.ytdReturn != null
-          ? <span className={`perf-val ${pos(h.ytdReturn)}`}>{fmtPct(h.ytdReturn)}</span>
-          : <span className="loading-dash">—</span>;
-
-      case 'ytdContrib':
-        return h.ytdContrib != null
-          ? <span className={`perf-val contrib ${pos(h.ytdContrib)}`}>{fmtContrib(h.ytdContrib)}</span>
-          : <span className="loading-dash">—</span>;
-
-      default:
-        return null;
-    }
-  }
+  const labelEvery = Math.max(1, Math.floor(data.points.length / 6));
+  const tickFormatter = (val) => {
+    const idx = data.points.findIndex(p => p.date === val);
+    if (idx % labelEvery !== 0) return '';
+    if (currentRange === '1d') return val;
+    try {
+      const d = new Date(val);
+      if (isNaN(d)) return val;
+      return d.toLocaleDateString('en-US', {
+        month: 'short',
+        ...(currentRange === '1wk' ? { day: 'numeric' } : { year: '2-digit' }),
+      });
+    } catch { return val; }
+  };
 
   return (
-    <div className="card">
+    <div className="card chart-card">
       <div className="card-header">
-        <span className="card-title">Holdings</span>
-        <span className="holdings-count">{holdings.length} positions</span>
-      </div>
-
-      <div className="tab-row">
-        {TABS.map(({ id, label, icon: Icon }) => (
-          <button key={id} className={`tab-btn ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}>
-            <Icon size={13} />{label}
-          </button>
-        ))}
-      </div>
-
-      <div className="holdings-table">
-        {/* Header row */}
-        <div className="holdings-header-row">
-          {COLUMNS.map(col => (
-            <span
-              key={col.key}
-              className={`hcol hcol-${col.key} ${col.sortable ? 'sortable' : ''} ${col.align === 'right' ? 'right' : ''}`}
-              onClick={() => handleSort(col.key)}
-              title={col.tooltip ?? ''}
+        <span className="card-title">{ticker} Price</span>
+        <div className="range-tabs">
+          {RANGES.map(r => (
+            <button
+              key={r}
+              className={`range-tab ${currentRange === r ? 'active' : ''}`}
+              onClick={() => onRangeChange(r)}
             >
-              {col.label}
-              {col.sortable && <SortIcon colKey={col.key} sortKey={sortKey} sortDir={sortDir} />}
-            </span>
+              {RANGE_LABELS[r] ?? r}
+            </button>
           ))}
-          <span className="hcol hcol-action" />
         </div>
-
-        {/* Data rows */}
-        {displayed.map(h => {
-          const isSelected = h.ticker === selectedTicker;
-          return (
-            <div
-              key={h.ticker}
-              className={`holding-row ${isSelected ? 'selected' : ''}`}
-              onClick={() => onSelectHolding(h)}
-            >
-              {COLUMNS.map(col => (
-                <span
-                  key={col.key}
-                  className={`hcol hcol-${col.key} ${col.align === 'right' ? 'right' : ''}`}
-                >
-                  {renderCell(h, col)}
-                </span>
-              ))}
-              <span className="hcol hcol-action">
-                <ChevronRight size={14} className={`chevron ${isSelected ? 'active' : ''}`} />
-              </span>
-            </div>
-          );
-        })}
       </div>
+
+      <ResponsiveContainer width="100%" height={220}>
+        <AreaChart data={data.points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <defs>
+            <linearGradient id="gradUp" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor="#16a34a" stopOpacity={0.15} />
+              <stop offset="95%" stopColor="#16a34a" stopOpacity={0} />
+            </linearGradient>
+            <linearGradient id="gradDown" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor="#dc2626" stopOpacity={0.15} />
+              <stop offset="95%" stopColor="#dc2626" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <XAxis dataKey="date" tickFormatter={tickFormatter} tick={{ fontSize: 11, fill: '#888' }} axisLine={false} tickLine={false} />
+          <YAxis
+            domain={['auto', 'auto']}
+            tick={{ fontSize: 11, fill: '#888' }}
+            axisLine={false}
+            tickLine={false}
+            tickFormatter={v => `$${v.toFixed(0)}`}
+            width={52}
+          />
+          <Tooltip content={<CustomTooltip />} />
+          <Area type="monotone" dataKey="close" stroke={color} strokeWidth={2} fill={`url(#${gradId})`} dot={false} />
+        </AreaChart>
+      </ResponsiveContainer>
     </div>
   );
 }
